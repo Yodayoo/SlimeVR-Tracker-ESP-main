@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GY-601N1 Diagnostic Tool</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .card h2 {
+            color: #333;
+            font-size: 20px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: auto;
+        }
+
+        .status-idle { background: #e0e0e0; color: #666; }
+        .status-testing { background: #fff3cd; color: #856404; }
+        .status-success { background: #d4edda; color: #155724; }
+        .status-fail { background: #f8d7da; color: #721c24; }
+
+        .device-list {
+            list-style: none;
+        }
+
+        .device-item {
+            background: #f8f9fa;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .device-item.success {
+            border-left-color: #28a745;
+        }
+
+        .device-item.fail {
+            border-left-color: #dc3545;
+        }
+
+        .device-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .device-name {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .device-addr {
+            font-family: monospace;
+            background: #667eea;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .register-table {
+            width: 100%;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+
+        .register-table th {
+            text-align: left;
+            padding: 5px;
+            background: #e9ecef;
+            font-weight: 600;
+        }
+
+        .register-table td {
+            padding: 5px;
+            border-bottom: 1px solid #dee2e6;
+            font-family: monospace;
+        }
+
+        .hex-value {
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .uart-output {
+            background: #1e1e1e;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 15px;
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .uart-output::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .uart-output::-webkit-scrollbar-track {
+            background: #2e2e2e;
+        }
+
+        .uart-output::-webkit-scrollbar-thumb {
+            background: #555;
+            border-radius: 4px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .baud-selector {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .baud-button {
+            flex: 1;
+            min-width: 100px;
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .baud-button.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-box {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .diagnosis {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        .diagnosis h3 {
+            color: #856404;
+            margin-bottom: 10px;
+        }
+
+        .diagnosis p {
+            color: #856404;
+            line-height: 1.6;
+        }
+
+        .recommendation {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+
+        .recommendation h3 {
+            color: #155724;
+            margin-bottom: 10px;
+        }
+
+        .recommendation ul {
+            color: #155724;
+            margin-left: 20px;
+            line-height: 1.8;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .testing {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔧 GY-601N1 Diagnostic Tool</h1>
+            <p>Testing I2C and UART communication with the sensor module</p>
+        </div>
+
+        <!-- I2C Section -->
+        <div class="card">
+            <h2>
+                📡 I2C Bus Scan
+                <span id="i2c-status" class="status-badge status-idle">Idle</span>
+            </h2>
+            <button onclick="runI2CTest()">Run I2C Test</button>
+            <div id="i2c-results" style="margin-top: 20px;">
+                <p style="color: #999;">Click "Run I2C Test" to scan for devices...</p>
+            </div>
+        </div>
+
+        <!-- UART Section -->
+        <div class="card">
+            <h2>
+                📟 UART Monitor
+                <span id="uart-status" class="status-badge status-idle">Idle</span>
+            </h2>
+
+            <div class="baud-selector">
+                <button class="baud-button active" onclick="setBaud(9600)">9600</button>
+                <button class="baud-button" onclick="setBaud(115200)">115200</button>
+                <button class="baud-button" onclick="setBaud(57600)">57600</button>
+                <button class="baud-button" onclick="setBaud(19200)">19200</button>
+                <button class="baud-button" onclick="setBaud(38400)">38400</button>
+            </div>
+
+            <div class="button-group">
+                <button onclick="startUART()">Start UART Monitor</button>
+                <button onclick="stopUART()">Stop</button>
+                <button onclick="clearUART()">Clear</button>
+            </div>
+
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="stat-value" id="uart-bytes">0</div>
+                    <div class="stat-label">Bytes Received</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="uart-packets">0</div>
+                    <div class="stat-label">WitMotion Packets</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="uart-baud">9600</div>
+                    <div class="stat-label">Baud Rate</div>
+                </div>
+            </div>
+
+            <div id="uart-output" class="uart-output" style="margin-top: 15px;">
+                Waiting for UART data...<br>
+                Make sure GY-601N1 TX is connected to ESP D0 (GPIO16)
+            </div>
+        </div>
+
+        <!-- Diagnosis Section -->
+        <div class="card">
+            <h2>🔍 Diagnosis & Recommendations</h2>
+            <div id="diagnosis-content">
+                <p style="color: #999;">Run tests to see diagnosis...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let uartMonitoring = false;
+        let currentBaud = 9600;
+        let uartUpdateInterval;
+
+        function runI2CTest() {
+            document.getElementById('i2c-status').className = 'status-badge status-testing testing';
+            document.getElementById('i2c-status').textContent = 'Testing...';
+            document.getElementById('i2c-results').innerHTML = '<p style="color: #999;">Scanning I2C bus...</p>';
+
+            fetch('/api/i2c/scan')
+                .then(response => response.json())
+                .then(data => {
+                    displayI2CResults(data);
+                })
+                .catch(error => {
+                    document.getElementById('i2c-status').className = 'status-badge status-fail';
+                    document.getElementById('i2c-status').textContent = 'Error';
+                    document.getElementById('i2c-results').innerHTML = '<p style="color: red;">Error: ' + error + '</p>';
+                });
+        }
+
+        function displayI2CResults(data) {
+            const container = document.getElementById('i2c-results');
+
+            if (data.devices.length === 0) {
+                document.getElementById('i2c-status').className = 'status-badge status-fail';
+                document.getElementById('i2c-status').textContent = 'No Devices';
+                container.innerHTML = '<p style="color: #dc3545;">❌ No I2C devices found. Check wiring!</p>';
+                updateDiagnosis(data);
+                return;
+            }
+
+            document.getElementById('i2c-status').className = 'status-badge status-success';
+            document.getElementById('i2c-status').textContent = data.devices.length + ' Device(s)';
+
+            let html = '<ul class="device-list">';
+
+            data.devices.forEach(device => {
+                const hasData = device.hasNonZero;
+                const cssClass = hasData ? 'success' : 'fail';
+
+                html += `<li class="device-item ${cssClass}">`;
+                html += `<div class="device-header">`;
+                html += `<div class="device-name">${hasData ? '✅' : '❌'} ${device.name}</div>`;
+                html += `<div class="device-addr">0x${device.address.toString(16).toUpperCase().padStart(2, '0')}</div>`;
+                html += `</div>`;
+
+                if (device.registers.length > 0) {
+                    html += '<table class="register-table">';
+                    html += '<thead><tr><th>Register</th><th>Address</th><th>Value</th><th>Expected</th><th>Status</th></tr></thead>';
+                    html += '<tbody>';
+
+                    device.registers.forEach(reg => {
+                        const valueHex = '0x' + reg.value.toString(16).toUpperCase().padStart(2, '0');
+                        const addrHex = '0x' + reg.addr.toString(16).toUpperCase().padStart(2, '0');
+                        const expHex = reg.expected ? '0x' + reg.expected.toString(16).toUpperCase().padStart(2, '0') : '-';
+
+                        let status = '-';
+                        if (reg.value !== 0) {
+                            status = (reg.expected && reg.value === reg.expected) ? '✅ MATCH' : '📊 DATA';
+                        } else if (reg.expected) {
+                            status = '❌ ZERO';
+                        }
+
+                        html += `<tr>`;
+                        html += `<td>${reg.name}</td>`;
+                        html += `<td class="hex-value">${addrHex}</td>`;
+                        html += `<td class="hex-value">${valueHex}</td>`;
+                        html += `<td class="hex-value">${expHex}</td>`;
+                        html += `<td>${status}</td>`;
+                        html += `</tr>`;
+                    });
+
+                    html += '</tbody></table>';
+                }
+
+                html += '</li>';
+            });
+
+            html += '</ul>';
+            container.innerHTML = html;
+
+            updateDiagnosis(data);
+        }
+
+        function updateDiagnosis(data) {
+            const container = document.getElementById('diagnosis-content');
+
+            if (data.devices.length === 0) {
+                container.innerHTML = `
+                    <div class="diagnosis">
+                        <h3>⚠️ No I2C Devices Found</h3>
+                        <p><strong>Problem:</strong> The I2C bus scan found no devices.</p>
+                        <p><strong>Likely cause:</strong> Wiring issue or power problem.</p>
+                    </div>
+                    <div class="recommendation">
+                        <h3>🔧 What to Check:</h3>
+                        <ul>
+                            <li>VCC connected to 3.3V (not 5V)</li>
+                            <li>GND connected to GND</li>
+                            <li>SDA connected to D2 (GPIO4)</li>
+                            <li>SCL connected to D1 (GPIO5)</li>
+                            <li>Module has power (check LED if present)</li>
+                        </ul>
+                    </div>
+                `;
+                return;
+            }
+
+            const imu = data.devices.find(d => d.address === 0x68);
+            const mag = data.devices.find(d => d.address === 0x7E);
+
+            if (imu && imu.hasNonZero) {
+                container.innerHTML = `
+                    <div class="recommendation">
+                        <h3>✅ IMU is Working!</h3>
+                        <p><strong>Good news:</strong> The IMU chip is responding correctly to I2C commands.</p>
+                        <p><strong>Next step:</strong> The SlimeVR firmware should work. If it doesn't, the issue is in the firmware configuration, not the hardware.</p>
+                    </div>
+                `;
+            } else if (imu && !imu.hasNonZero && mag && !mag.hasNonZero) {
+                container.innerHTML = `
+                    <div class="diagnosis">
+                        <h3>⚠️ Module-Level I2C Problem Detected</h3>
+                        <p><strong>Problem:</strong> Both IMU (0x68) and Magnetometer (0x7E) are found on the bus, but both return all zeros.</p>
+                        <p><strong>Root cause:</strong> The GY-601N1 has an onboard <strong>GD32E23x MCU</strong> that intercepts I2C communication.</p>
+                        <p>The MCU acknowledges I2C addresses but doesn't pass through register reads to the actual sensors.</p>
+                    </div>
+                    <div class="recommendation">
+                        <h3>🔧 Solutions:</h3>
+                        <ul>
+                            <li><strong>Option 1:</strong> Test UART output (use the UART monitor above)</li>
+                            <li><strong>Option 2:</strong> Replace with a bare ICM-45686 breakout board (~$15)</li>
+                            <li><strong>Option 3:</strong> Hardware bypass (solder directly to sensor I2C pads - advanced)</li>
+                        </ul>
+                    </div>
+                `;
+            } else if (imu && !imu.hasNonZero) {
+                container.innerHTML = `
+                    <div class="diagnosis">
+                        <h3>⚠️ IMU Not Responding</h3>
+                        <p><strong>Problem:</strong> IMU found at 0x68 but returns all zeros.</p>
+                        <p><strong>Possible causes:</strong></p>
+                        <ul>
+                            <li>Onboard MCU interfering (common with GY-601N1)</li>
+                            <li>PS pin not bridged to VCC (needed for I2C mode)</li>
+                            <li>Sensor not initialized</li>
+                        </ul>
+                    </div>
+                    <div class="recommendation">
+                        <h3>🔧 Next Steps:</h3>
+                        <ul>
+                            <li>Test UART output (see UART monitor above)</li>
+                            <li>Check if PS pin is bridged to VCC on the module</li>
+                            <li>Try with a known-good I2C device to test the bus</li>
+                        </ul>
+                    </div>
+                `;
+            }
+        }
+
+        function setBaud(baud) {
+            currentBaud = baud;
+            document.querySelectorAll('.baud-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            document.getElementById('uart-baud').textContent = baud;
+
+            if (uartMonitoring) {
+                stopUART();
+                setTimeout(() => startUART(), 500);
+            }
+        }
+
+        function startUART() {
+            fetch('/api/uart/start?baud=' + currentBaud)
+                .then(response => response.json())
+                .then(data => {
+                    uartMonitoring = true;
+                    document.getElementById('uart-status').className = 'status-badge status-testing';
+                    document.getElementById('uart-status').textContent = 'Monitoring';
+
+                    uartUpdateInterval = setInterval(updateUART, 500);
+                });
+        }
+
+        function stopUART() {
+            fetch('/api/uart/stop')
+                .then(response => response.json())
+                .then(data => {
+                    uartMonitoring = false;
+                    document.getElementById('uart-status').className = 'status-badge status-idle';
+                    document.getElementById('uart-status').textContent = 'Stopped';
+
+                    if (uartUpdateInterval) {
+                        clearInterval(uartUpdateInterval);
+                    }
+                });
+        }
+
+        function clearUART() {
+            document.getElementById('uart-output').textContent = 'Cleared. Waiting for data...';
+            document.getElementById('uart-bytes').textContent = '0';
+            document.getElementById('uart-packets').textContent = '0';
+
+            fetch('/api/uart/clear');
+        }
+
+        function updateUART() {
+            if (!uartMonitoring) return;
+
+            fetch('/api/uart/data')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.bytes > 0) {
+                        document.getElementById('uart-status').className = 'status-badge status-success';
+                        document.getElementById('uart-status').textContent = 'Data Received!';
+                    }
+
+                    document.getElementById('uart-bytes').textContent = data.bytes;
+                    document.getElementById('uart-packets').textContent = data.packets;
+
+                    if (data.output) {
+                        const output = document.getElementById('uart-output');
+                        output.innerHTML = data.output;
+                        output.scrollTop = output.scrollHeight;
+                    }
+                });
+        }
+
+        // Auto-refresh every 30 seconds if idle
+        setInterval(() => {
+            if (!uartMonitoring) {
+                // Could auto-run tests here if desired
+            }
+        }, 30000);
+    </script>
+</body>
+</html>
