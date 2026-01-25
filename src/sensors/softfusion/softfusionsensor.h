@@ -64,15 +64,39 @@ class SoftFusionSensor : public Sensor {
 	uint32_t lastTempPollTime = micros();
 
 	bool detected() const {
-		// ICM-45xxx series sensors need soft reset before WHO_AM_I is readable
-		// Check if WHO_AM_I reg is 0x72 (ICM-45xxx series specific)
+		// ICM-45xxx series sensors need special handling (GY-601N1 module)
 		if constexpr (SensorType::Regs::WhoAmI::reg == 0x72) {
-			// Additional delay to ensure I2C bus is ready
-			delay(150);
-			// Soft reset for ICM-45xxx: write 0x03 to register 0x7f
-			m_sensor.m_RegisterInterface.writeReg(0x7f, 0x03);
-			// Wait for reset to complete and sensor to stabilize
-			delay(100);
+			// Debug: Try reading all possible WHO_AM_I registers
+			Serial.println("[CHIP-ID] Testing all WHO_AM_I registers in detected()...");
+
+			uint8_t reg_0x75 = m_sensor.m_RegisterInterface.readReg(0x75);  // ICM-42688P
+			uint8_t reg_0x72 = m_sensor.m_RegisterInterface.readReg(0x72);  // ICM-45686
+			uint8_t reg_0x00 = m_sensor.m_RegisterInterface.readReg(0x00);  // BMI323
+
+			Serial.printf("[CHIP-ID] Before reset: 0x75=0x%02x, 0x72=0x%02x, 0x00=0x%02x\n",
+			              reg_0x75, reg_0x72, reg_0x00);
+
+			// Perform soft reset
+			delay(50);
+			m_sensor.m_RegisterInterface.writeReg(0x7f, 0x03);  // Soft reset
+			delay(100);  // Wait for reset
+
+			// Read again after reset
+			reg_0x75 = m_sensor.m_RegisterInterface.readReg(0x75);
+			reg_0x72 = m_sensor.m_RegisterInterface.readReg(0x72);
+			reg_0x00 = m_sensor.m_RegisterInterface.readReg(0x00);
+
+			Serial.printf("[CHIP-ID] After reset: 0x75=0x%02x, 0x72=0x%02x, 0x00=0x%02x\n",
+			              reg_0x75, reg_0x72, reg_0x00);
+
+			// If ICM-42688P detected (0x47 at 0x75), report it
+			if (reg_0x75 == 0x47) {
+				Serial.println("[CHIP-ID] >>> Detected ICM-42688P! Change to IMU_ICM42688P driver.");
+			}
+			// If BMI323 detected (0x43 at 0x00)
+			if (reg_0x00 == 0x43) {
+				Serial.println("[CHIP-ID] >>> Detected BMI323! This chip is not supported.");
+			}
 		}
 
 		const auto value
@@ -412,17 +436,44 @@ public:
 	SoftFusion::MagDriver magDriver;
 
 	static bool checkPresent(const RegisterInterface& imuInterface) {
-		// ICM-45xxx series sensors need soft reset before WHO_AM_I is readable
-		// Check if WHO_AM_I reg is 0x72 (ICM-45xxx series specific)
+		// ICM-45xxx series sensors need special handling (GY-601N1 module)
 		if constexpr (SensorType::Regs::WhoAmI::reg == 0x72) {
-			// Cast away const to perform soft reset
 			RegisterInterface& mutableInterface = const_cast<RegisterInterface&>(imuInterface);
-			// Additional delay to ensure I2C bus is ready
-			delay(150);
-			// Soft reset for ICM-45xxx: write 0x03 to register 0x7f
-			mutableInterface.writeReg(0x7f, 0x03);
-			// Wait for reset to complete and sensor to stabilize
-			delay(100);
+
+			// Debug: Try reading all possible WHO_AM_I registers
+			Serial.println("[CHIP-ID] Testing all WHO_AM_I registers...");
+			I2Cdev::readTimeout = 100;
+
+			uint8_t reg_0x75 = imuInterface.readReg(0x75);  // ICM-42688P
+			uint8_t reg_0x72 = imuInterface.readReg(0x72);  // ICM-45686
+			uint8_t reg_0x00 = imuInterface.readReg(0x00);  // BMI323
+
+			Serial.printf("[CHIP-ID] Before reset: 0x75=0x%02x, 0x72=0x%02x, 0x00=0x%02x\n",
+			              reg_0x75, reg_0x72, reg_0x00);
+
+			// Perform soft reset
+			delay(50);
+			mutableInterface.writeReg(0x7f, 0x03);  // Soft reset
+			delay(100);  // Wait for reset
+
+			// Read again after reset
+			reg_0x75 = imuInterface.readReg(0x75);
+			reg_0x72 = imuInterface.readReg(0x72);
+			reg_0x00 = imuInterface.readReg(0x00);
+
+			Serial.printf("[CHIP-ID] After reset: 0x75=0x%02x, 0x72=0x%02x, 0x00=0x%02x\n",
+			              reg_0x75, reg_0x72, reg_0x00);
+
+			// If ICM-42688P detected (0x47 at 0x75), report it
+			if (reg_0x75 == 0x47) {
+				Serial.println("[CHIP-ID] Detected ICM-42688P! Use IMU_ICM42688P driver.");
+			}
+			// If BMI323 detected (0x43 at 0x00)
+			if (reg_0x00 == 0x43) {
+				Serial.println("[CHIP-ID] Detected BMI323! This chip is not supported.");
+			}
+
+			I2Cdev::readTimeout = I2CDEV_DEFAULT_READ_TIMEOUT;
 		}
 
 		I2Cdev::readTimeout = 100;
